@@ -46,6 +46,60 @@ test('set powered surfaces a BlueZ error', (t) => {
   })
 })
 
+test('constructor validates its options', (t) => {
+  t.exception.all(() => new Adapter(null), /opts must be an object/)
+  t.exception.all(() => new Adapter({ path: 1 }), /path must be a string/)
+})
+
+test('setDiscoveryFilter validates its filter', (t) => {
+  using adapter = new Adapter()
+
+  t.exception.all(() => adapter.setDiscoveryFilter(null), /filter must be an object/)
+  t.exception.all(() => adapter.setDiscoveryFilter({ uuids: '180d' }), /uuids must be an array/)
+  t.exception.all(() => adapter.setDiscoveryFilter({ uuids: ['nope'] }), /uuid must be a/)
+  t.exception.all(() => adapter.setDiscoveryFilter({ rssi: 'low' }), /rssi must be an integer/)
+  t.exception.all(() => adapter.setDiscoveryFilter({ rssi: 40000 }), /rssi must be from/)
+  t.exception.all(
+    () => adapter.setDiscoveryFilter({ transport: 'lex' }),
+    /transport must be one of/
+  )
+})
+
+test('registerAgent validates its arguments', (t) => {
+  using adapter = new Adapter()
+
+  t.exception.all(() => adapter.registerAgent(null), /agent must be an object/)
+  t.exception.all(
+    () => adapter.registerAgent({}, 'Telepathy'),
+    /capability must be one of DisplayOnly, DisplayYesNo, KeyboardOnly, NoInputNoOutput, KeyboardDisplay/
+  )
+})
+
+test('registerAdvertisement and registerApplication validate their argument', (t) => {
+  using adapter = new Adapter()
+
+  t.exception.all(() => adapter.registerAdvertisement(null), /advertisement must be an object/)
+  t.exception.all(() => adapter.registerApplication(null), /application must be an object/)
+})
+
+test('removeDevice validates its argument', (t) => {
+  using adapter = new Adapter()
+
+  t.exception.all(() => adapter.removeDevice(null), /device must be an object/)
+  t.exception.all(() => adapter.removeDevice('device'), /device must be an object/)
+})
+
+test('argument checks run before the destroyed guard', (t) => {
+  const adapter = new Adapter()
+  adapter.destroy()
+
+  t.exception.all(() => adapter.setDiscoveryFilter({ rssi: 40000 }), /rssi must be from/)
+  t.exception.all(() => adapter.publishL2CAPChannel({ psm: 0x10000 }), /psm must be from/)
+  t.exception.all(() => adapter.unpublishL2CAPChannel(-1), /psm must be from/)
+  t.exception.all(() => adapter.removeDevice(null), /device must be an object/)
+  t.exception.all(() => adapter.registerAgent(null), /agent must be an object/)
+})
+
 test('accessors after destroy do not reach a closed connection', async (t) => {
   const adapter = new Adapter()
   adapter.destroy()

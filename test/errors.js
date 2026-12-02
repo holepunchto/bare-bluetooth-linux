@@ -16,6 +16,7 @@ test('each factory carries its code', (t) => {
     'SERVICE_ADD_FAILED',
     'CHANNEL_FAILED',
     'CHANNEL_PUBLISH_FAILED',
+    'DESTROYED',
     'AGENT_CANCELED'
   ]) {
     const err = BluetoothError[code]('reason')

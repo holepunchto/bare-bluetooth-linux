@@ -157,6 +157,16 @@ test('disconnect from an unknown device rejects with DISCONNECT', { skip: isCI }
   }
 })
 
+test('openL2CAPChannel validates its arguments', (t) => {
+  using adapter = new Adapter()
+  const device = new Device(adapter, '/org/bluez/hci0/dev_00_11_22_33_44_55', '00:11:22:33:44:55')
+
+  t.exception.all(() => device.openL2CAPChannel(0x10000), /psm must be from 0 to 65535/)
+  t.exception.all(() => device.openL2CAPChannel('psm'), /psm must be an integer/)
+  t.exception.all(() => device.openL2CAPChannel(null), /psm must be an integer/)
+  t.exception.all(() => device.openL2CAPChannel(0x80, null), /opts must be an object/)
+})
+
 test('device methods reject once the adapter is destroyed', { skip: isCI }, async (t) => {
   const adapter = new Adapter()
   const device = new Device(adapter, '/org/bluez/hci0/dev_00_00_00_00_00_00', '00:00:00:00:00:00')

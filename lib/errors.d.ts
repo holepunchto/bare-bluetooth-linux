@@ -16,6 +16,7 @@ export default class BluetoothError extends Error {
   static SERVICE_ADD_FAILED(msg: string): BluetoothError
   static CHANNEL_FAILED(msg: string): BluetoothError
   static CHANNEL_PUBLISH_FAILED(msg: string): BluetoothError
+  static DESTROYED(msg: string): BluetoothError
   /** The agent threw with this code: bluetoothd sees `Canceled` instead of `Rejected` */
   static AGENT_CANCELED(msg: string): BluetoothError
 }

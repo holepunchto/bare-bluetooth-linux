@@ -16,6 +16,18 @@ function needsDescriptor(t) {
   return true
 }
 
+test('write validates its value', (t) => {
+  using adapter = new Adapter()
+
+  const descriptor = new Descriptor(
+    adapter,
+    '/org/bluez/hci0/dev_00_11_22_33_44_55/service0001/char0001/desc0001',
+    '2a29'
+  )
+
+  t.exception.all(() => descriptor.write('data'), /value must be a Uint8Array/)
+})
+
 hook('setup', { skip: isCI, timeout: 60000 }, async (t) => {
   adapter = new Adapter()
 

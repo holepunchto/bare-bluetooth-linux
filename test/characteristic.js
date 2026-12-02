@@ -24,6 +24,23 @@ function needsWritableCharacteristic(t) {
   return true
 }
 
+test('write validates its arguments', (t) => {
+  using adapter = new Adapter()
+
+  const characteristic = new Characteristic(
+    adapter,
+    '/org/bluez/hci0/dev_00_11_22_33_44_55/service0001/char0001',
+    '2a37'
+  )
+
+  t.exception.all(() => characteristic.write('data'), /value must be a Uint8Array/)
+  t.exception.all(() => characteristic.write(new Uint8Array([1]), null), /opts must be an object/)
+  t.exception.all(
+    () => characteristic.write(new Uint8Array([1]), { type: 'wrong' }),
+    /type must be one of request, command/
+  )
+})
+
 hook('setup', { skip: isCI, timeout: 60000 }, async (t) => {
   adapter = new Adapter()
 
