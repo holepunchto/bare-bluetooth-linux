@@ -4,6 +4,7 @@
 #include <dbus/dbus.h>
 #include <js.h>
 #include <jstl.h>
+#include <jstl/std.h>
 #include <l2cap.h>
 #include <mutex>
 #include <optional>
