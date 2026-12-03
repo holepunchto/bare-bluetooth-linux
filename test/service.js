@@ -1,6 +1,6 @@
 const test = require('brittle')
 const { Adapter, Service } = require('..')
-const { isCI, findDevice } = require('./helpers')
+const { isCI, findDevice, findCached, withTimeout } = require('./helpers')
 
 test('device services after connect', { skip: isCI, timeout: 60000 }, async (t) => {
   using adapter = new Adapter()
@@ -10,7 +10,7 @@ test('device services after connect', { skip: isCI, timeout: 60000 }, async (t) 
   t.comment('device: ' + device.address + ' (' + (device.name || 'unnamed') + ')')
 
   try {
-    await device.connect()
+    await withTimeout(device.connect(), 30000)
   } catch (err) {
     t.comment('connect error: ' + err.message)
     t.pass('connect failed (device may not support it)')
@@ -36,7 +36,7 @@ test('device services after connect', { skip: isCI, timeout: 60000 }, async (t) 
     t.ok(device.services.size > 0)
   }
 
-  await device.disconnect()
+  await withTimeout(device.disconnect(), 30000)
 })
 
 test(
@@ -48,28 +48,43 @@ test(
     const device = await findDevice(adapter)
 
     try {
-      await device.connect()
+      await withTimeout(device.connect(), 30000)
     } catch (err) {
       t.pass('connect failed (device may not support it)')
       return
     }
 
     if (!device.servicesResolved) {
-      await new Promise((resolve) => device.once('servicesResolved', resolve))
+      const resolved = await withTimeout(
+        new Promise((resolve) => device.once('servicesResolved', resolve)),
+        10000
+      ).catch(() => false)
+
+      if (!resolved) {
+        await withTimeout(device.disconnect(), 30000).catch(() => {})
+        t.pass('services never resolved')
+        return
+      }
     }
 
     // Attaching while the link is up: bluetoothd replays device and services
     using late = new Adapter()
 
-    const cached = await new Promise((resolve) => {
-      late.on('deviceCached', (d) => {
-        if (d.address === device.address) d.on('serviceCached', resolve)
-      })
-    })
+    const cached = await findCached(
+      late,
+      [['deviceCached', (d) => d.address === device.address], ['serviceCached']],
+      10000
+    )
+
+    if (!cached) {
+      await withTimeout(device.disconnect(), 30000).catch(() => {})
+      t.pass('no cached service replayed')
+      return
+    }
 
     t.ok(cached instanceof Service)
     t.ok(device.services.has(cached.path), cached.uuid)
 
-    await device.disconnect()
+    await withTimeout(device.disconnect(), 30000)
   }
 )

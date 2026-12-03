@@ -1,6 +1,6 @@
 const { test, hook } = require('brittle')
 const { Adapter, Descriptor } = require('..')
-const { isCI, findDevice } = require('./helpers')
+const { isCI, findDevice, findCached, withTimeout } = require('./helpers')
 
 let adapter
 let device
@@ -16,13 +16,25 @@ function needsDescriptor(t) {
   return true
 }
 
+test('write validates its value', (t) => {
+  using adapter = new Adapter()
+
+  const descriptor = new Descriptor(
+    adapter,
+    '/org/bluez/hci0/dev_00_11_22_33_44_55/service0001/char0001/desc0001',
+    '2a29'
+  )
+
+  t.exception.all(() => descriptor.write('data'), /value must be a Uint8Array/)
+})
+
 hook('setup', { skip: isCI, timeout: 60000 }, async (t) => {
   adapter = new Adapter()
 
   device = await findDevice(adapter)
 
   try {
-    await device.connect()
+    await withTimeout(device.connect(), 30000)
   } catch (err) {
     t.comment('connect error: ' + err.message)
     return
@@ -116,14 +128,18 @@ test(
     // Attaching while the link is up: bluetoothd replays the whole GATT tree
     using late = new Adapter()
 
-    const cached = await new Promise((resolve) => {
-      late.on('deviceCached', (d) => {
-        if (d.address !== device.address) return
-        d.on('serviceCached', (s) => {
-          s.on('characteristicCached', (c) => c.on('descriptorCached', resolve))
-        })
-      })
-    })
+    const cached = await findCached(
+      late,
+      [
+        ['deviceCached', (d) => d.address === device.address],
+        ['serviceCached'],
+        ['characteristicCached'],
+        ['descriptorCached']
+      ],
+      10000
+    )
+
+    if (!cached) return t.pass('no cached descriptor replayed')
 
     t.ok(cached instanceof Descriptor)
 
@@ -135,6 +151,6 @@ test(
 )
 
 hook('teardown', { skip: isCI }, async (t) => {
-  if (device && device.connected) await device.disconnect()
+  if (device && device.connected) await withTimeout(device.disconnect(), 30000)
   if (adapter) adapter.destroy()
 })

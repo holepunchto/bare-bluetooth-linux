@@ -27,6 +27,26 @@ test('advertisement accepts options', (t) => {
   t.alike(ad.serviceData, { '180a': new Uint8Array([1, 2, 3]) })
 })
 
+test('advertisement validates its options', (t) => {
+  t.exception.all(() => new Advertisement(null), /opts must be an object/)
+  t.exception.all(() => new Advertisement({ type: 'invalid' }), /type must be one of/)
+  t.exception.all(() => new Advertisement({ localName: 42 }), /localName must be a string/)
+  t.exception.all(
+    () => new Advertisement({ serviceUUIDs: '180d' }),
+    /serviceUUIDs must be an array/
+  )
+  t.exception.all(() => new Advertisement({ serviceUUIDs: ['nope'] }), /uuid must be a/)
+  t.exception.all(() => new Advertisement({ serviceData: [] }), /serviceData must be an object/)
+  t.exception.all(
+    () => new Advertisement({ serviceData: { nope: new Uint8Array() } }),
+    /uuid must be a/
+  )
+  t.exception.all(
+    () => new Advertisement({ serviceData: { '180d': 'data' } }),
+    /data must be a Uint8Array/
+  )
+})
+
 test('register and unregister advertisement', { skip: isCI, timeout: 10000 }, async (t) => {
   using adapter = new Adapter()
 

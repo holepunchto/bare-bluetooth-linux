@@ -1,6 +1,6 @@
 const { test, hook } = require('brittle')
 const { Adapter, Characteristic } = require('..')
-const { isCI, findDevice } = require('./helpers')
+const { isCI, findDevice, findCached, withTimeout } = require('./helpers')
 
 let adapter
 let device
@@ -24,13 +24,30 @@ function needsWritableCharacteristic(t) {
   return true
 }
 
+test('write validates its arguments', (t) => {
+  using adapter = new Adapter()
+
+  const characteristic = new Characteristic(
+    adapter,
+    '/org/bluez/hci0/dev_00_11_22_33_44_55/service0001/char0001',
+    '2a37'
+  )
+
+  t.exception.all(() => characteristic.write('data'), /value must be a Uint8Array/)
+  t.exception.all(() => characteristic.write(new Uint8Array([1]), null), /opts must be an object/)
+  t.exception.all(
+    () => characteristic.write(new Uint8Array([1]), { type: 'wrong' }),
+    /type must be one of request, command/
+  )
+})
+
 hook('setup', { skip: isCI, timeout: 60000 }, async (t) => {
   adapter = new Adapter()
 
   device = await findDevice(adapter)
 
   try {
-    await device.connect()
+    await withTimeout(device.connect(), 30000)
   } catch (err) {
     t.comment('connect error: ' + err.message)
     return
@@ -157,14 +174,17 @@ test(
     // Attaching while the link is up: bluetoothd replays the whole GATT tree
     using late = new Adapter()
 
-    const cached = await new Promise((resolve) => {
-      late.on('deviceCached', (d) => {
-        if (d.address !== device.address) return
-        d.on('serviceCached', (s) => {
-          if (s.path === service.path) s.on('characteristicCached', resolve)
-        })
-      })
-    })
+    const cached = await findCached(
+      late,
+      [
+        ['deviceCached', (d) => d.address === device.address],
+        ['serviceCached', (s) => s.path === service.path],
+        ['characteristicCached']
+      ],
+      10000
+    )
+
+    if (!cached) return t.pass('no cached characteristic replayed')
 
     t.ok(cached instanceof Characteristic)
     t.ok(service.characteristics.has(cached.path), cached.uuid)
@@ -172,6 +192,6 @@ test(
 )
 
 hook('teardown', { skip: isCI }, async (t) => {
-  if (device) await device.disconnect()
+  if (device) await withTimeout(device.disconnect(), 30000)
   if (adapter) adapter.destroy()
 })

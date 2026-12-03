@@ -56,13 +56,19 @@ test('requestDefaultAgent after registering', { skip: isCI }, async (t) => {
 test('registerAgent rejects an unknown capability', { skip: isCI }, async (t) => {
   using adapter = new Adapter()
 
-  await t.exception(() => adapter.registerAgent(agent, 'Telepathy'))
+  await t.exception.all(
+    () => adapter.registerAgent(agent, 'Telepathy'),
+    /capability must be one of/
+  )
 })
 
 test('registerAgent recovers from a failed registration', { skip: isCI }, async (t) => {
   using adapter = new Adapter()
 
-  await t.exception(() => adapter.registerAgent(agent, 'Telepathy'))
+  await t.exception.all(
+    () => adapter.registerAgent(agent, 'Telepathy'),
+    /capability must be one of/
+  )
 
   await adapter.registerAgent(agent, 'NoInputNoOutput')
   t.pass('registered after the failure')

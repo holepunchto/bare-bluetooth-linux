@@ -97,6 +97,54 @@ test('full GATT tree assembly', (t) => {
   t.is(app.services[0].characteristics[1].uuid, '12345678-1234-1234-1234-123456789ab2')
 })
 
+test('GattService validates its options', (t) => {
+  t.exception.all(() => new GattService(null), /opts must be an object/)
+  t.exception.all(() => new GattService({}), /uuid must be a/)
+  t.exception.all(() => new GattService({ uuid: 'not-a-uuid' }), /uuid must be a/)
+  t.exception.all(
+    () => new GattService({ uuid: '180d', primary: 'yes' }),
+    /primary must be a boolean/
+  )
+})
+
+test('GattCharacteristic validates its options', (t) => {
+  t.exception.all(() => new GattCharacteristic(null), /opts must be an object/)
+  t.exception.all(() => new GattCharacteristic({}), /uuid must be a/)
+  t.exception.all(
+    () => new GattCharacteristic({ uuid: '2a37', flags: 'read' }),
+    /flags must be an array/
+  )
+  t.exception.all(
+    () => new GattCharacteristic({ uuid: '2a37', flags: [42] }),
+    /flag must be a string/
+  )
+  t.exception.all(
+    () => new GattCharacteristic({ uuid: '2a37', value: 'data' }),
+    /value must be a Uint8Array/
+  )
+  t.exception.all(
+    () => new GattCharacteristic({ uuid: '2a37', read: 'handler' }),
+    /read must be a function/
+  )
+  t.exception.all(
+    () => new GattCharacteristic({ uuid: '2a37', write: 'handler' }),
+    /write must be a function/
+  )
+})
+
+test('GattCharacteristic value setter validates its value', (t) => {
+  const ch = new GattCharacteristic({ uuid: '2a37' })
+
+  t.exception.all(() => {
+    ch.value = 'data'
+  }, /value must be a Uint8Array/)
+})
+
+test('GattApplication validates its options', (t) => {
+  t.exception.all(() => new GattApplication(null), /opts must be an object/)
+  t.exception.all(() => new GattApplication({ path: 1 }), /path must be a string/)
+})
+
 test('registerApplication rejects if already registered', { skip: isCI }, async (t) => {
   using adapter = new Adapter()
 

@@ -11,6 +11,27 @@ test('device openL2CAPChannel is a function', (t) => {
   t.is(typeof Device.prototype.openL2CAPChannel, 'function')
 })
 
+test('getters throw once the channel is destroyed', async (t) => {
+  const [a] = pair()
+
+  a.destroy()
+  await new Promise((resolve) => a.once('close', resolve))
+
+  t.exception.all(() => a.psm, /DESTROYED/)
+  t.exception.all(() => a.peer, /DESTROYED/)
+  t.exception.all(() => a.mtu, /DESTROYED/)
+})
+
+test('getters answer while the channel is open', (t) => {
+  const [a] = pair()
+
+  t.is(typeof a.psm, 'number')
+  t.is(typeof a.peer, 'string')
+  t.ok(a.mtu > 0, 'mtu: ' + a.mtu)
+
+  a.destroy()
+})
+
 test('a transport error destroys the channel', async (t) => {
   t.plan(2)
 
