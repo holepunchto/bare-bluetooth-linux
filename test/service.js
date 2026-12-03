@@ -70,10 +70,11 @@ test(
     // Attaching while the link is up: bluetoothd replays device and services
     using late = new Adapter()
 
-    const cached = await findCached(late, [
-      ['deviceCached', (d) => d.address === device.address],
-      ['serviceCached']
-    ], 10000)
+    const cached = await findCached(
+      late,
+      [['deviceCached', (d) => d.address === device.address], ['serviceCached']],
+      10000
+    )
 
     if (!cached) {
       await withTimeout(device.disconnect(), 30000).catch(() => {})

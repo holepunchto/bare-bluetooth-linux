@@ -128,12 +128,16 @@ test(
     // Attaching while the link is up: bluetoothd replays the whole GATT tree
     using late = new Adapter()
 
-    const cached = await findCached(late, [
-      ['deviceCached', (d) => d.address === device.address],
-      ['serviceCached'],
-      ['characteristicCached'],
-      ['descriptorCached']
-    ], 10000)
+    const cached = await findCached(
+      late,
+      [
+        ['deviceCached', (d) => d.address === device.address],
+        ['serviceCached'],
+        ['characteristicCached'],
+        ['descriptorCached']
+      ],
+      10000
+    )
 
     if (!cached) return t.pass('no cached descriptor replayed')
 
