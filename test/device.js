@@ -1,6 +1,6 @@
 const { test, hook } = require('brittle')
 const { Adapter, Device } = require('..')
-const { isCI, findDevice, onAnyDevice } = require('./helpers')
+const { isCI, findDevice, onAnyDevice, withTimeout } = require('./helpers')
 
 test('Device is exported', (t) => {
   t.is(typeof Device, 'function')
@@ -81,7 +81,7 @@ test('device connect', { skip: isCI, timeout: 60000 }, async (t) => {
   t.comment('device: ' + device.address + ' (' + (device.name || 'unnamed') + ')')
 
   try {
-    await device.connect()
+    await withTimeout(device.connect(), 30000)
   } catch (err) {
     t.comment('connect error: ' + err.message)
     t.pass('connect failed (device may not support it)')
@@ -92,7 +92,7 @@ test('device connect', { skip: isCI, timeout: 60000 }, async (t) => {
   t.is(device.connected, true)
 
   try {
-    await device.disconnect()
+    await withTimeout(device.disconnect(), 30000)
     t.comment('disconnected: ' + device.connected)
   } catch (err) {
     t.comment('disconnect error: ' + err.message)
@@ -108,7 +108,7 @@ test('device pair', { skip: isCI, timeout: 60000 }, async (t) => {
   t.comment('paired before: ' + device.paired)
 
   try {
-    await device.pair()
+    await withTimeout(device.pair(), 30000)
     t.comment('paired after: ' + device.paired)
     t.is(device.paired, true)
   } catch (err) {
@@ -203,13 +203,13 @@ test('connected event on connect', { skip: isCI, timeout: 60000 }, async (t) => 
   })
 
   try {
-    await eventDevice.connect()
+    await withTimeout(eventDevice.connect(), 30000)
   } catch (err) {
     t.comment('connect error: ' + err.message)
     return t.pass('connect failed')
   }
 
-  t.is(await connected, true)
+  t.is(await withTimeout(connected, 10000), true)
 })
 
 test('connected event on disconnect', { skip: isCI, timeout: 60000 }, async (t) => {
@@ -220,13 +220,13 @@ test('connected event on disconnect', { skip: isCI, timeout: 60000 }, async (t) 
     eventDevice.once('connected', resolve)
   })
 
-  await eventDevice.disconnect()
+  await withTimeout(eventDevice.disconnect(), 30000)
 
-  t.is(await disconnected, false)
+  t.is(await withTimeout(disconnected, 10000), false)
 })
 
 hook('teardown', { skip: isCI }, async (t) => {
-  if (eventDevice && eventDevice.connected) await eventDevice.disconnect()
+  if (eventDevice && eventDevice.connected) await withTimeout(eventDevice.disconnect(), 30000)
   if (eventAdapter) eventAdapter.destroy()
 })
 

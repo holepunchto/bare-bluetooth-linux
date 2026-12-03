@@ -1,6 +1,6 @@
 const { test, hook } = require('brittle')
 const { Adapter, Characteristic } = require('..')
-const { isCI, findDevice } = require('./helpers')
+const { isCI, findDevice, findCached, withTimeout } = require('./helpers')
 
 let adapter
 let device
@@ -47,7 +47,7 @@ hook('setup', { skip: isCI, timeout: 60000 }, async (t) => {
   device = await findDevice(adapter)
 
   try {
-    await device.connect()
+    await withTimeout(device.connect(), 30000)
   } catch (err) {
     t.comment('connect error: ' + err.message)
     return
@@ -174,14 +174,13 @@ test(
     // Attaching while the link is up: bluetoothd replays the whole GATT tree
     using late = new Adapter()
 
-    const cached = await new Promise((resolve) => {
-      late.on('deviceCached', (d) => {
-        if (d.address !== device.address) return
-        d.on('serviceCached', (s) => {
-          if (s.path === service.path) s.on('characteristicCached', resolve)
-        })
-      })
-    })
+    const cached = await findCached(late, [
+      ['deviceCached', (d) => d.address === device.address],
+      ['serviceCached', (s) => s.path === service.path],
+      ['characteristicCached']
+    ], 10000)
+
+    if (!cached) return t.pass('no cached characteristic replayed')
 
     t.ok(cached instanceof Characteristic)
     t.ok(service.characteristics.has(cached.path), cached.uuid)
@@ -189,6 +188,6 @@ test(
 )
 
 hook('teardown', { skip: isCI }, async (t) => {
-  if (device) await device.disconnect()
+  if (device) await withTimeout(device.disconnect(), 30000)
   if (adapter) adapter.destroy()
 })

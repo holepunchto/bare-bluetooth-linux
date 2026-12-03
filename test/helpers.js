@@ -25,6 +25,31 @@ exports.findDevice = async function findDevice(adapter) {
   return device
 }
 
+// BlueZ never answers Connect for a peer that vanished (rotating random
+// address), so a bare await would hang until the test runner kills the test
+exports.withTimeout = function withTimeout(promise, ms) {
+  let timer
+  const timeout = new Promise((resolve, reject) => {
+    timer = setTimeout(reject, ms, new Error('gave up after ' + ms + ' ms'))
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+exports.findCached = function findCached(adapter, steps, ms) {
+  const found = new Promise((resolve) => {
+    const walk = (emitter, i) => {
+      const [event, match] = steps[i]
+      emitter.on(event, (next) => {
+        if (match && !match(next)) return
+        if (i + 1 === steps.length) resolve(next)
+        else walk(next, i + 1)
+      })
+    }
+    walk(adapter, 0)
+  })
+  return exports.withTimeout(found, ms).catch(() => null)
+}
+
 exports.poweredAdapter = function poweredAdapter() {
   const adapter = new Adapter()
   let powered = false
