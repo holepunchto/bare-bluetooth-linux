@@ -36,6 +36,24 @@
 #define DBUS_CONNECT_TIMEOUT     30000
 #define DBUS_POLL_INTERVAL       200
 
+static DBusConnection *
+dbus_open_system_bus(js_env_t *env) {
+  DBusError err;
+  dbus_error_init(&err);
+
+  auto *conn = dbus_bus_get_private(DBUS_BUS_SYSTEM, &err);
+  if (conn != nullptr) {
+    dbus_connection_set_exit_on_disconnect(conn, FALSE);
+    return conn;
+  }
+
+  int result = js_throw_error(env, nullptr, dbus_error_is_set(&err) ? err.message : "Failed to connect to D-Bus system bus");
+  assert(result == 0);
+  dbus_error_free(&err);
+
+  return nullptr;
+}
+
 static std::optional<std::string>
 dbus_get_string_prop(DBusConnection *conn, const char *path, const char *iface, const char *prop) {
   DBusMessage *msg =
@@ -2268,6 +2286,16 @@ bare_bluetooth_linux_adapter_init(
 ) {
   dbus_threads_init_default();
 
+  auto *conn = dbus_open_system_bus(env);
+  if (conn == nullptr) return {};
+
+  auto *signal_conn = dbus_open_system_bus(env);
+  if (signal_conn == nullptr) {
+    dbus_connection_close(conn);
+    dbus_connection_unref(conn);
+    return {};
+  }
+
   js_arraybuffer_t handle;
   bare_bluetooth_linux_adapter_t *adapter;
   int err = js_create_arraybuffer(env, adapter, handle);
@@ -2275,6 +2303,8 @@ bare_bluetooth_linux_adapter_init(
 
   new (adapter) bare_bluetooth_linux_adapter_t();
 
+  adapter->conn = conn;
+  adapter->signal_conn = signal_conn;
   adapter->adapter_path = path;
   adapter->running.store(true);
   adapter->tsfn_count.store(0);
@@ -2293,20 +2323,6 @@ bare_bluetooth_linux_adapter_init(
   assert(err == 0);
 
   adapter->cleanup_async.data = adapter;
-
-  DBusError dbus_err;
-
-  // TODO: handle D-Bus errors and throw to JS
-  dbus_error_init(&dbus_err);
-  adapter->conn = dbus_bus_get_private(DBUS_BUS_SYSTEM, &dbus_err);
-  assert(!dbus_error_is_set(&dbus_err));
-  dbus_connection_set_exit_on_disconnect(adapter->conn, FALSE);
-
-  // TODO: handle D-Bus errors and throw to JS
-  dbus_error_init(&dbus_err);
-  adapter->signal_conn = dbus_bus_get_private(DBUS_BUS_SYSTEM, &dbus_err);
-  assert(!dbus_error_is_set(&dbus_err));
-  dbus_connection_set_exit_on_disconnect(adapter->signal_conn, FALSE);
 
   dbus_bus_add_match(
     adapter->signal_conn,

@@ -1,4 +1,6 @@
 const test = require('brittle')
+const os = require('bare-os')
+const { spawn } = require('bare-subprocess')
 const { Adapter } = require('..')
 const { isCI, onAnyDevice } = require('./helpers')
 
@@ -10,6 +12,20 @@ test('constructor sets default path', (t) => {
 test('constructor accepts custom path', (t) => {
   using adapter = new Adapter({ path: '/org/bluez/hci1' })
   t.is(adapter.path, '/org/bluez/hci1')
+})
+
+test('constructor throws when the system bus is unavailable', async (t) => {
+  const subprocess = spawn(os.execPath(), [__dirname + '/fixtures/no-system-bus.js'], {
+    env: { DBUS_SYSTEM_BUS_ADDRESS: 'unix:path=/dev/null' },
+    stdio: ['ignore', 'ignore', 'inherit']
+  })
+
+  const { code, signal } = await new Promise((resolve) => {
+    subprocess.once('exit', (code, signal) => resolve({ code, signal }))
+  })
+
+  t.is(signal, 0)
+  t.is(code, 0)
 })
 
 test('powered is a boolean', (t) => {
